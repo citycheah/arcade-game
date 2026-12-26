@@ -1,0 +1,20 @@
+{
+  "name": "orbital-ricochet",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Gravity-slingshot and ricochet brick-and-boss breaker built with TypeScript, HTML5 Canvas 2D, and WebAudio.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^5.7.0",
+    "vite": "^6.0.0",
+    "vitest": "^3.0.0"
+  }
+}
