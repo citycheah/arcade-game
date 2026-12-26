@@ -18,20 +18,22 @@ npm run preview   # Preview production build locally
 
 | Action | Keyboard | Mouse / UI |
 | --- | --- | --- |
-| Aim / Slide Deflector | `A` / `D` or `←` / `→` | Move pointer over arena |
-| Launch Volley | `Space` / `Enter` | Click arena |
-| Trigger Gravity Pulse (during flight) | `Space` | Click arena |
-| Recall Volley (end turn early) | `Q` | Click `Recall [Q]` button |
+| Aim Next Orb / Slide Deflector | `A` / `D` or `←` / `→` | Move pointer over arena (low zone slides paddle mid-flight) |
+| Fire 1 Orb (from clip) | `Space` / `Enter` | Left-Click arena |
+| Trigger Gravity Pulse (orbs flying) | `E` / `Shift` (or `Space` when clip is `0`) | Right-Click arena (or `Pulse [E]` button) |
+| End Turn Early | `Q` | Click `End Turn [Q]` button |
+| How to Play & Enemy Guide | `H` / `?` | Click `How to Play [H]` / `Guide [H]` |
 | Pick Relic Upgrade | `1` / `2` / `3` | Click Relic card |
 | Pause / Resume | `P` / `Esc` | Click `Pause [P]` button |
-| Mute / Unmute Audio | `M` | Click `SFX On [M]` button |
+| Mute / Unmute Audio | `M` | Click `SFX [M]` button |
 | Quick Restart | `R` | Click `Play Again` / `Restart Run` |
 
 ## Core Mechanics
 
+- **Single-Orb Ammo Clip:** Each turn grants `3` orbs (upgradeable with *Twin-Core Emitter*). Fire one orb per click/Space — you can re-aim and fire the next orb even while earlier orbs are still bouncing! Enemies advance once every orb in the clip has been fired and finishes flying.
 - **Gravity Slingshots:** Curved predictive trajectory preview mirrors real physics. Orbs passing close to a Gravity Well gain a molten-gold slingshot damage boost (`+25%`, or `+65%+` with *Singularity Lens*).
-- **Aegis Deflector:** During orb flight, pilot the bottom carriage to bounce returning orbs back upward up to `3×` per volley, raising combo multipliers and catching falling Core Heal / Pulse Reset shards.
-- **Gravity Pulse:** Curve all flying orbs smoothly toward the nearest enemy on demand (cooldown-based, upgraded by *Chrono Capacitor*).
+- **Aegis Deflector:** While orbs are flying, pilot the bottom carriage to bounce returning orbs back upward up to `3×` per orb, raising combo multipliers and catching falling Core Heal / Pulse Reset shards.
+- **Gravity Pulse:** Curve all flying orbs smoothly toward the nearest enemy on demand (`E` / Right-Click; cooldown-based, upgraded by *Chrono Capacitor*).
 - **Enemy Archetypes & Boss:**
   - **Prism** — Faceted geometric drone; clean fracture cues under 55% HP.
   - **Bastion** — Heavy octagon with a directional bottom shield; flank or bank shots from the sides/top for full damage.

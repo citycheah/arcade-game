@@ -110,12 +110,17 @@ export class CanvasRenderer {
     this.drawArenaFrame(ctx, sim);
     this.drawGravityWells(ctx, sim.wells, sim.elapsedTime);
 
-    if (sim.mode === 'playing' && sim.phase === 'aiming') {
+    if (
+      sim.mode === 'playing' &&
+      sim.phase !== 'enemy_turn' &&
+      sim.getAmmoRemaining() > 0
+    ) {
       this.drawTrajectoryPreview(ctx, sim);
     }
 
     this.drawEnemyTelegraphs(ctx, sim);
     this.drawEnemies(ctx, sim.enemies, sim.elapsedTime);
+    this.drawOnboardingCallouts(ctx, sim);
     this.drawPickups(ctx, sim);
     this.drawOrbs(ctx, sim.orbs);
     this.drawPlayerCarriage(ctx, sim);
@@ -632,8 +637,8 @@ export class CanvasRenderer {
     ctx.roundRect(-hw * 0.76, -3, p.carriageWidth * 0.76, 6, 3);
     ctx.fill();
 
-    // Launcher turret barrel during aiming.
-    if (sim.phase === 'aiming') {
+    // Launcher turret barrel whenever ammo remains in the current turn clip.
+    if (sim.phase !== 'enemy_turn' && sim.getAmmoRemaining() > 0) {
       ctx.save();
       ctx.translate(0, -10);
       ctx.rotate(p.aimAngle);
@@ -648,29 +653,108 @@ export class CanvasRenderer {
 
     ctx.restore();
 
+    // Orb ammo clip pips directly beneath the paddle bar.
+    const totalAmmo = p.baseOrbCount;
+    const ammoLeft = sim.getAmmoRemaining();
+    if (sim.mode === 'playing' && totalAmmo > 0) {
+      const pipSpacing = 12;
+      const startX = p.x - ((totalAmmo - 1) * pipSpacing) * 0.5;
+      const pipY = RAIL_Y + 17;
+      for (let i = 0; i < totalAmmo; i++) {
+        const filled = i < ammoLeft;
+        ctx.beginPath();
+        ctx.arc(startX + i * pipSpacing, pipY, filled ? 3.8 : 3.2, 0, Math.PI * 2);
+        if (filled) {
+          ctx.fillStyle = '#22d3ee';
+          ctx.fill();
+          ctx.strokeStyle = '#e0f2fe';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        } else {
+          ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+        }
+      }
+    }
+
     // Status cue directly beneath rail, clamped safely inside arena bounds.
-    const cueX = Math.max(WALL_LEFT + 175, Math.min(WALL_RIGHT - 175, p.x));
+    const cueX = Math.max(WALL_LEFT + 220, Math.min(WALL_RIGHT - 220, p.x));
     ctx.font = '600 10px ui-monospace, SFMono-Regular, Menlo, monospace';
     ctx.textAlign = 'center';
     if (sim.mode === 'playing') {
-      if (sim.phase === 'aiming') {
-        ctx.fillStyle = 'rgba(103, 232, 249, 0.85)';
+      if (sim.orbs.length === 0 && ammoLeft > 0) {
+        ctx.fillStyle = 'rgba(103, 232, 249, 0.9)';
         ctx.fillText(
-          `READY · ${p.baseOrbCount} ORBS · SPACE / CLICK TO LAUNCH`,
+          `CLIP ${ammoLeft}/${totalAmmo} · CLICK / SPACE: FIRE 1 ORB`,
           cueX,
           RAIL_Y + 38,
         );
-      } else if (sim.phase === 'flight') {
-        ctx.fillStyle = pulseReady ? '#67e8f9' : 'rgba(148, 163, 184, 0.7)';
+      } else if (sim.orbs.length > 0 && ammoLeft > 0) {
+        ctx.fillStyle = pulseReady ? '#67e8f9' : 'rgba(148, 163, 184, 0.8)';
         ctx.fillText(
           pulseReady
-            ? 'SPACE / CLICK: GRAVITY PULSE · Q: RECALL'
-            : `PULSE CHARGING ${p.pulseCooldown.toFixed(1)}s · Q: RECALL`,
+            ? `CLIP ${ammoLeft}/${totalAmmo} · CLICK/SPACE: FIRE NEXT · E/R-CLICK: PULSE · Q: END TURN`
+            : `CLIP ${ammoLeft}/${totalAmmo} · PULSE ${p.pulseCooldown.toFixed(1)}s · Q: END TURN`,
+          cueX,
+          RAIL_Y + 38,
+        );
+      } else if (sim.orbs.length > 0) {
+        ctx.fillStyle = pulseReady ? '#fbbf24' : 'rgba(148, 163, 184, 0.8)';
+        ctx.fillText(
+          pulseReady
+            ? 'CLIP 0/' + totalAmmo + ' · A/D: DEFLECT · SPACE/E: PULSE · Q: END TURN'
+            : `CLIP 0/${totalAmmo} · A/D: DEFLECT · PULSE ${p.pulseCooldown.toFixed(1)}s · Q: END TURN`,
           cueX,
           RAIL_Y + 38,
         );
       }
     }
+  }
+
+  private drawOnboardingCallouts(ctx: CanvasRenderingContext2D, sim: GameSimulation): void {
+    if (sim.mode !== 'playing' || sim.waveTurn !== 1 || sim.orbs.length > 0) return;
+    if (sim.wave > 3) return;
+
+    ctx.save();
+    ctx.font = '700 9.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+    ctx.textAlign = 'center';
+
+    if (sim.wave === 1 && sim.wells.length > 0) {
+      const well = sim.wells[0];
+      ctx.fillStyle = 'rgba(251, 191, 36, 0.88)';
+      ctx.fillText(
+        'GRAVITY WELL · SKIM GOLD RING = +25% DMG',
+        well.x,
+        well.y + well.radius + 68,
+      );
+
+      for (const e of sim.enemies) {
+        if (e.kind === 'nova') {
+          ctx.fillStyle = 'rgba(251, 113, 133, 0.92)';
+          ctx.fillText('EXPLODES!', e.x, e.y - e.height * 0.5 - 10);
+        }
+      }
+    } else if (sim.wave === 2) {
+      for (const e of sim.enemies) {
+        if (e.kind === 'bastion') {
+          ctx.fillStyle = 'rgba(251, 191, 36, 0.9)';
+          ctx.fillText('FLANK SIDES/TOP', e.x, e.y - e.height * 0.5 - 9);
+        } else if (e.kind === 'turret') {
+          ctx.fillStyle = 'rgba(251, 113, 133, 0.95)';
+          ctx.fillText('FIRES LASER!', e.x, e.y - e.height * 0.5 - 9);
+        }
+      }
+    } else if (sim.wave === 3) {
+      for (const e of sim.enemies) {
+        if (e.kind === 'weaver') {
+          ctx.fillStyle = 'rgba(52, 211, 153, 0.92)';
+          ctx.fillText('HEALS + SHIFTS', e.x, e.y - e.height * 0.5 - 9);
+        }
+      }
+    }
+
+    ctx.restore();
   }
 
   private drawJuiceEffects(ctx: CanvasRenderingContext2D, juice: JuiceManager): void {

@@ -20,6 +20,7 @@ export class GameApp {
   private highScore: number;
   private bestWave: number;
   private runStartedBestScore = 0;
+  private guideOpen = false;
   private rafId: number | null = null;
   private lastTimestamp = 0;
   private accumulator = 0;
@@ -41,7 +42,11 @@ export class GameApp {
       onMuteToggle: () => this.handleMuteToggle(),
       onRestart: () => this.handleStartOrRestart(),
       onPickRelicIndex: (idx) => this.handlePickRelic(idx),
+      onGuideToggle: () => this.handleToggleGuide(),
+      isGuideOpen: () => this.guideOpen,
       getMode: () => this.sim.mode,
+      getAmmoRemaining: () => this.sim.getAmmoRemaining(),
+      getActiveOrbCount: () => this.sim.orbs.length,
       clientToArena: (cx, cy) => this.renderer.clientToArena(cx, cy),
     });
 
@@ -55,6 +60,9 @@ export class GameApp {
       onToggleMute: () => this.handleMuteToggle(),
       onPauseToggle: () => this.handlePauseToggle(),
       onRecall: () => this.input.queueRecall(),
+      onPulse: () => this.input.queuePulse(),
+      onOpenGuide: () => this.handleOpenGuide(),
+      onCloseGuide: () => this.handleCloseGuide(),
     });
 
     this.onResizeBound = () => this.renderer.resize();
@@ -88,8 +96,33 @@ export class GameApp {
     }
   }
 
+  private handleOpenGuide(): void {
+    this.sound.unlock();
+    this.guideOpen = true;
+    this.input.clearQueuedActions();
+    this.sound.setAmbientActive(false);
+    this.syncUI();
+  }
+
+  private handleCloseGuide(): void {
+    this.sound.unlock();
+    this.guideOpen = false;
+    this.input.clearQueuedActions();
+    this.sound.setAmbientActive(this.sim.mode === 'playing');
+    this.syncUI();
+  }
+
+  private handleToggleGuide(): void {
+    if (this.guideOpen) {
+      this.handleCloseGuide();
+    } else {
+      this.handleOpenGuide();
+    }
+  }
+
   private handleStartOrRestart(): void {
     this.sound.unlock();
+    this.guideOpen = false;
     this.runStartedBestScore = this.highScore;
     this.juice.reset();
     this.input.clearQueuedActions();
@@ -102,6 +135,7 @@ export class GameApp {
 
   private handlePauseToggle(): void {
     this.sound.unlock();
+    this.guideOpen = false;
     this.sim.pauseToggle();
     this.input.clearQueuedActions();
     this.sound.setAmbientActive(this.sim.mode === 'playing');
@@ -110,6 +144,7 @@ export class GameApp {
 
   private handleQuitToTitle(): void {
     this.sound.unlock();
+    this.guideOpen = false;
     this.juice.reset();
     this.input.clearQueuedActions();
     this.sim.returnToTitle();
@@ -159,6 +194,7 @@ export class GameApp {
       this.bestWave,
       this.sound.isMuted(),
       isNewRecord,
+      this.guideOpen,
     );
   }
 
@@ -167,14 +203,16 @@ export class GameApp {
     this.lastTimestamp = timestamp;
     const frameDt = Math.max(0, Math.min(rawDt, MAX_FRAME_DT));
 
-    this.juice.update(frameDt);
+    if (!this.guideOpen) {
+      this.juice.update(frameDt);
+    }
 
-    if (this.sim.mode === 'playing') {
+    if (this.sim.mode === 'playing' && !this.guideOpen) {
       if (this.juice.hitstopTimer <= 0) {
         this.accumulator += frameDt;
         let subSteps = 0;
         while (this.accumulator >= FIXED_DT && subSteps < 6) {
-          const input = this.input.sample(this.sim.phase);
+          const input = this.input.sample(this.sim.phase, this.sim.orbs.length > 0);
           const events = this.sim.step(FIXED_DT, input);
           if (events.length > 0) {
             this.juice.consumeEvents(events);
@@ -190,7 +228,7 @@ export class GameApp {
       }
       this.updateRecords();
       this.sound.setAmbientActive(this.sim.mode === 'playing');
-    } else if (this.sim.mode === 'title') {
+    } else if (this.sim.mode === 'title' && !this.guideOpen) {
       // Gently animate background wells on title screen.
       this.sim.elapsedTime += frameDt;
       for (const well of this.sim.wells) {

@@ -24,16 +24,20 @@
               <span class="hud-value" id="hud-wave">1</span>
             </div>
             <div class="hud-stat">
+              <span class="hud-label">Orbs</span>
+              <span class="hud-value hud-accent" id="hud-ammo">3/3</span>
+            </div>
+            <div class="hud-stat">
               <span class="hud-label">Score</span>
               <span class="hud-value" id="hud-score">0</span>
             </div>
             <div class="hud-stat">
               <span class="hud-label">Best</span>
-              <span class="hud-value hud-accent" id="hud-best">0</span>
+              <span class="hud-value hud-amber" id="hud-best">0</span>
             </div>
             <div class="hud-stat hud-combo-wrap" id="hud-combo-wrap">
               <span class="hud-label">Combo</span>
-              <span class="hud-value hud-amber" id="hud-combo">×1</span>
+              <span class="hud-value hud-amber" id="hud-combo">×1.0</span>
             </div>
           </div>
 
@@ -57,12 +61,29 @@
             <div class="hud-relics" id="hud-relics" aria-label="Active relics"></div>
             <button
               type="button"
-              id="recall-btn"
-              class="hud-btn"
-              aria-label="Recall orbs (Q)"
+              id="pulse-btn"
+              class="hud-btn hud-btn-accent"
+              aria-label="Trigger Gravity Pulse (E)"
               hidden
             >
-              Recall [Q]
+              Pulse [E]
+            </button>
+            <button
+              type="button"
+              id="recall-btn"
+              class="hud-btn"
+              aria-label="End turn early (Q)"
+              hidden
+            >
+              End Turn [Q]
+            </button>
+            <button
+              type="button"
+              id="hud-guide-btn"
+              class="hud-btn"
+              aria-label="Open How to Play guide (H)"
+            >
+              Guide [H]
             </button>
             <button
               type="button"
@@ -71,7 +92,7 @@
               aria-pressed="false"
               aria-label="Toggle sound mute (M)"
             >
-              SFX On [M]
+              SFX [M]
             </button>
             <button
               type="button"
@@ -89,6 +110,7 @@
             id="game-canvas"
             aria-label="Orbital Ricochet physics arena"
           ></canvas>
+          <div id="tactical-tip" class="tactical-tip" aria-live="polite" hidden></div>
         </div>
       </div>
 
@@ -103,32 +125,41 @@
           <div class="overlay-card title-card">
             <h1 id="title-heading" class="game-title">Orbital Ricochet</h1>
             <p class="subtitle">
-              Bend energy orbs around gravity wells, crack shielded bastions, and
-              detonate chain-reacting Nova cores before the fleet breaches the line.
+              Bend energy orbs around gravity wells, shatter shielded bastions, and
+              chain-detonate Nova cores before the fleet crosses the Defense Line.
             </p>
 
-            <div class="legend-row" aria-label="Tactical overview">
-              <div class="legend-item">
-                <span class="legend-dot dot-amber" aria-hidden="true"></span>
-                <span><strong>Gravity Slingshot</strong> — curve through wells for bonus damage</span>
+            <div class="turn-steps" aria-label="How each turn works">
+              <div class="step-box">
+                <span class="step-num">1</span>
+                <div>
+                  <strong>Fire 1 Orb at a Time</strong>
+                  <span>Spend your 3-orb ammo clip one shot per Click or Space.</span>
+                </div>
               </div>
-              <div class="legend-item">
-                <span class="legend-dot dot-coral" aria-hidden="true"></span>
-                <span><strong>Nova Chains</strong> — trigger cascading blasts across clusters</span>
+              <div class="step-box">
+                <span class="step-num">2</span>
+                <div>
+                  <strong>Curve &amp; Deflect</strong>
+                  <span>Skim gold rings for +25% dmg &amp; bounce returning orbs up to 3×.</span>
+                </div>
               </div>
-              <div class="legend-item">
-                <span class="legend-dot dot-cyan" aria-hidden="true"></span>
-                <span><strong>Aegis Deflector</strong> — catch returning orbs up to 3× per volley</span>
+              <div class="step-box">
+                <span class="step-num">3</span>
+                <div>
+                  <strong>Hold the Line</strong>
+                  <span>Enemies drop 1 row after your clip finishes. Clear before breach!</span>
+                </div>
               </div>
             </div>
 
             <div class="controls-grid" aria-label="Controls">
-              <div><kbd>A</kbd> <kbd>D</kbd> / <kbd>Mouse</kbd> Aim &amp; Deflect</div>
-              <div><kbd>Space</kbd> / <kbd>Click</kbd> Launch &amp; Gravity Pulse</div>
-              <div><kbd>Q</kbd> Recall Volley</div>
-              <div><kbd>P</kbd> / <kbd>Esc</kbd> Pause</div>
-              <div><kbd>M</kbd> Mute Audio</div>
-              <div><kbd>R</kbd> Quick Restart</div>
+              <div><kbd>Click</kbd> / <kbd>Space</kbd> Fire 1 Orb</div>
+              <div><kbd>E</kbd> / <kbd>Right-Click</kbd> Gravity Pulse</div>
+              <div><kbd>A</kbd> <kbd>D</kbd> / <kbd>Low Mouse</kbd> Deflect Paddle</div>
+              <div><kbd>Q</kbd> End Turn Early</div>
+              <div><kbd>H</kbd> How to Play &amp; Enemies</div>
+              <div><kbd>P</kbd> / <kbd>Esc</kbd> Pause · <kbd>M</kbd> Mute</div>
             </div>
 
             <div class="title-footer">
@@ -137,7 +168,132 @@
                 <span class="record-value" id="title-high-score">0</span>
                 <span class="record-sub" id="title-best-wave">Best Wave 0</span>
               </div>
-              <button type="button" id="start-game-btn" class="primary-btn">
+              <div class="title-actions">
+                <button type="button" id="open-guide-btn" class="secondary-btn">
+                  How to Play [H]
+                </button>
+                <button type="button" id="start-game-btn" class="primary-btn">
+                  Start Run
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section
+          id="guide-overlay"
+          class="overlay-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="guide-heading"
+          hidden
+        >
+          <div class="overlay-card guide-card">
+            <h1 id="guide-heading" class="overlay-heading">How to Play &amp; Enemy Guide</h1>
+            <p class="subtitle guide-sub">
+              Aim freely, fire orbs one at a time from your clip, and counter each enemy archetype.
+            </p>
+
+            <div class="mechanics-strip" aria-label="Core mechanics">
+              <div class="mech-chip">
+                <span class="legend-dot dot-cyan" aria-hidden="true"></span>
+                <div>
+                  <strong>Ammo Clip (3 Orbs)</strong>
+                  <span>Re-aim between shots — even mid-flight! Enemies advance once all orbs finish.</span>
+                </div>
+              </div>
+              <div class="mech-chip">
+                <span class="legend-dot dot-amber" aria-hidden="true"></span>
+                <div>
+                  <strong>Gravity Slingshot</strong>
+                  <span>When your sight turns gold, skimming a well boosts orb damage +25%.</span>
+                </div>
+              </div>
+              <div class="mech-chip">
+                <span class="legend-dot dot-emerald" aria-hidden="true"></span>
+                <div>
+                  <strong>Pulse &amp; Shards</strong>
+                  <span><kbd>E</kbd> / <kbd>R-Click</kbd> curves flying orbs at enemies. Catch green (+8 HP) &amp; cyan shards.</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="enemy-codex" aria-label="Enemy archetypes">
+              <div class="enemy-card">
+                <svg class="enemy-svg" viewBox="0 0 64 48" aria-hidden="true">
+                  <polygon points="18,6 46,6 58,24 46,42 18,42 6,24" fill="#0b253a" stroke="#22d3ee" stroke-width="3" />
+                  <polygon points="24,14 40,14 48,24 40,34 24,34 16,24" fill="rgba(34,211,238,0.22)" />
+                </svg>
+                <div class="enemy-info">
+                  <strong>Prism Drone</strong>
+                  <span>Standard geometric target. Cracks below 55% HP.</span>
+                </div>
+              </div>
+
+              <div class="enemy-card">
+                <svg class="enemy-svg" viewBox="0 0 64 48" aria-hidden="true">
+                  <polygon points="32,3 38,12 49,7 45,18 56,24 45,30 49,41 38,36 32,45 26,36 15,41 19,30 8,24 19,18 15,7 26,12" fill="#35101c" stroke="#fb7185" stroke-width="2.5" />
+                  <circle cx="32" cy="24" r="7" fill="rgba(251,113,133,0.35)" />
+                </svg>
+                <div class="enemy-info">
+                  <strong>Nova Core</strong>
+                  <span>Explodes on death, damaging &amp; chain-reacting nearby units.</span>
+                </div>
+              </div>
+
+              <div class="enemy-card">
+                <svg class="enemy-svg" viewBox="0 0 64 48" aria-hidden="true">
+                  <polygon points="18,6 46,6 56,16 56,30 46,40 18,40 8,30 8,16" fill="#2b1e0a" stroke="#f59e0b" stroke-width="2.8" />
+                  <path d="M12,43 Q32,48 52,43" fill="none" stroke="#fbbf24" stroke-width="4.5" stroke-linecap="round" />
+                </svg>
+                <div class="enemy-info">
+                  <strong>Shielded Bastion</strong>
+                  <span>Bottom arc blocks frontal hits. Flank sides/top for full damage.</span>
+                </div>
+              </div>
+
+              <div class="enemy-card">
+                <svg class="enemy-svg" viewBox="0 0 64 48" aria-hidden="true">
+                  <polygon points="18,5 46,5 58,22 46,39 18,39 6,22" fill="#2a1d0d" stroke="#fb7185" stroke-width="2.8" />
+                  <rect x="27" y="34" width="10" height="12" fill="#fb7185" />
+                  <line x1="32" y1="46" x2="32" y2="48" stroke="#fb7185" stroke-width="2" />
+                </svg>
+                <div class="enemy-info">
+                  <strong>Laser Turret</strong>
+                  <span>Locks a red laser onto your Core. Snipe early for +150 Counter!</span>
+                </div>
+              </div>
+
+              <div class="enemy-card">
+                <svg class="enemy-svg" viewBox="0 0 64 48" aria-hidden="true">
+                  <polyline points="8,16 14,24 8,32" fill="none" stroke="rgba(52,211,153,0.65)" stroke-width="2.4" />
+                  <polyline points="56,16 50,24 56,32" fill="none" stroke="rgba(52,211,153,0.65)" stroke-width="2.4" />
+                  <polygon points="32,5 50,24 32,43 14,24" fill="#082920" stroke="#34d399" stroke-width="2.8" />
+                </svg>
+                <div class="enemy-info">
+                  <strong>Phase Weaver</strong>
+                  <span>Heals hurt neighbors (+6 HP), then shifts sideways every turn.</span>
+                </div>
+              </div>
+
+              <div class="enemy-card">
+                <svg class="enemy-svg" viewBox="0 0 64 48" aria-hidden="true">
+                  <polygon points="14,5 50,5 60,15 60,33 50,43 14,43 4,33 4,15" fill="#1b111c" stroke="#f59e0b" stroke-width="2.8" />
+                  <circle cx="32" cy="24" r="10" fill="rgba(251,113,133,0.35)" />
+                  <circle cx="32" cy="24" r="5" fill="#03060d" stroke="#fbbf24" stroke-width="2" />
+                </svg>
+                <div class="enemy-info">
+                  <strong>Singularity Sovereign</strong>
+                  <span>Wave 5 Boss. Fill its yellow Stagger Bar to cancel the beam!</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="guide-footer">
+              <button type="button" id="close-guide-btn" class="secondary-btn">
+                Back [H / Esc]
+              </button>
+              <button type="button" id="guide-start-btn" class="primary-btn" hidden>
                 Start Run
               </button>
             </div>
@@ -158,6 +314,9 @@
             <div class="action-stack">
               <button type="button" id="resume-btn" class="primary-btn">
                 Resume [P]
+              </button>
+              <button type="button" id="pause-guide-btn" class="secondary-btn">
+                How to Play &amp; Enemy Guide [H]
               </button>
               <button type="button" id="pause-restart-btn" class="secondary-btn">
                 Restart Run [R]
@@ -238,7 +397,7 @@
               </div>
               <div class="stat-box">
                 <span class="hud-label">Max Combo</span>
-                <span class="stat-big hud-accent" id="gameover-combo">×1</span>
+                <span class="stat-big hud-accent" id="gameover-combo">×1.0</span>
               </div>
             </div>
             <div class="action-row">
@@ -274,7 +433,7 @@
               </div>
               <div class="stat-box">
                 <span class="hud-label">Max Combo</span>
-                <span class="stat-big hud-accent" id="victory-combo">×1</span>
+                <span class="stat-big hud-accent" id="victory-combo">×1.0</span>
               </div>
             </div>
             <div class="action-stack">

@@ -5,8 +5,8 @@ export const RELIC_DEFS: readonly RelicDefinition[] = [
   {
     id: 'extra_orb',
     name: 'Twin-Core Emitter',
-    tagline: '+2 Orbs per volley',
-    description: 'Fires two additional energy orbs in every salvo for bigger chains.',
+    tagline: '+2 Orbs per turn',
+    description: 'Adds two extra energy orbs to your ammo clip every turn.',
     accentColor: '#22d3ee',
     maxStacks: 5,
   },

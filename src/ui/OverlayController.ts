@@ -12,6 +12,9 @@ export interface OverlayActions {
   onToggleMute: () => void;
   onPauseToggle: () => void;
   onRecall: () => void;
+  onPulse: () => void;
+  onOpenGuide: () => void;
+  onCloseGuide: () => void;
 }
 
 const RELIC_BADGE: Record<RelicId, string> = {
@@ -25,9 +28,34 @@ const RELIC_BADGE: Record<RelicId, string> = {
   pulse_overclock: 'OVR',
 };
 
+function getTacticalTip(sim: GameSimulation): string | null {
+  if (sim.mode !== 'playing' || sim.wave > 5 || sim.waveTurn !== 1) return null;
+
+  if (sim.wave === 1) {
+    if (sim.getShotsFiredThisTurn() === 0 && sim.orbs.length === 0) {
+      return 'Wave 1: Aim past the gold ring (+25% dmg), Click/Space to fire 1 orb. Crimson Novas explode!';
+    }
+    if (sim.getAmmoRemaining() > 0) {
+      return 'Click/Space fires next orb · A/D slides paddle · E / Right-Click triggers Gravity Pulse';
+    }
+    return 'Clip empty — steer Aegis paddle (A/D) to deflect orbs. Enemies drop once all orbs clear.';
+  }
+  if (sim.wave === 2) {
+    return 'Bastions block front hits (flank sides/top) · Snipe red-laser Turrets early (+150 Counter)';
+  }
+  if (sim.wave === 3) {
+    return 'Weavers heal neighbors (+6 HP) then shift sideways · Twin wells bend figure-8 shots';
+  }
+  if (sim.wave === 4) {
+    return 'Chain the crimson Nova spine to shatter Bastions and Turrets together';
+  }
+  return 'Boss: Deal damage during red laser to fill the Stagger Bar & cancel its 22-dmg beam';
+}
+
 export class OverlayController {
   private stageShell = this.req<HTMLElement>('stage-shell');
   private hudWave = this.req<HTMLElement>('hud-wave');
+  private hudAmmo = this.req<HTMLElement>('hud-ammo');
   private hudScore = this.req<HTMLElement>('hud-score');
   private hudBest = this.req<HTMLElement>('hud-best');
   private hudComboWrap = this.req<HTMLElement>('hud-combo-wrap');
@@ -36,13 +64,22 @@ export class OverlayController {
   private hudHpFill = this.req<HTMLElement>('hud-hp-fill');
   private hudHpText = this.req<HTMLElement>('hud-hp-text');
   private hudRelics = this.req<HTMLElement>('hud-relics');
+  private pulseBtn = this.req<HTMLButtonElement>('pulse-btn');
   private recallBtn = this.req<HTMLButtonElement>('recall-btn');
+  private hudGuideBtn = this.req<HTMLButtonElement>('hud-guide-btn');
   private muteBtn = this.req<HTMLButtonElement>('mute-btn');
   private pauseBtn = this.req<HTMLButtonElement>('pause-btn');
+  private tacticalTip = this.req<HTMLElement>('tactical-tip');
 
   private titleOverlay = this.req<HTMLElement>('title-overlay');
   private titleHighScore = this.req<HTMLElement>('title-high-score');
   private titleBestWave = this.req<HTMLElement>('title-best-wave');
+  private guideOverlay = this.req<HTMLElement>('guide-overlay');
+  private guideStartBtn = this.req<HTMLButtonElement>('guide-start-btn');
+  private closeGuideBtn = this.req<HTMLButtonElement>('close-guide-btn');
+  private openGuideBtn = this.req<HTMLButtonElement>('open-guide-btn');
+  private pauseGuideBtn = this.req<HTMLButtonElement>('pause-guide-btn');
+
   private pauseOverlay = this.req<HTMLElement>('pause-overlay');
   private upgradeOverlay = this.req<HTMLElement>('upgrade-overlay');
   private gameoverOverlay = this.req<HTMLElement>('gameover-overlay');
@@ -70,19 +107,27 @@ export class OverlayController {
   ];
 
   private lastMode: GameMode | null = null;
+  private lastGuideOpen: boolean | null = null;
   private lastWave = -1;
+  private lastAmmoSig = '';
   private lastScore = -1;
   private lastBest = -1;
   private lastCombo = -1;
   private lastHp = -1;
   private lastMuted: boolean | null = null;
   private lastRelicSig = '';
-  private lastPhase = '';
+  private lastActionSig = '';
+  private lastTip = '';
   private modalLockUntil = 0;
   private disposers: (() => void)[] = [];
 
   constructor(actions: OverlayActions) {
     this.bind(this.startBtn, actions.onStart);
+    this.bind(this.guideStartBtn, actions.onStart);
+    this.bind(this.openGuideBtn, actions.onOpenGuide);
+    this.bind(this.hudGuideBtn, actions.onOpenGuide);
+    this.bind(this.pauseGuideBtn, actions.onOpenGuide);
+    this.bind(this.closeGuideBtn, actions.onCloseGuide);
     this.bind(this.resumeBtn, actions.onResume);
     this.bind(this.pauseRestartBtn, actions.onRestart);
     this.bind(this.pauseQuitBtn, actions.onQuitToTitle);
@@ -102,6 +147,7 @@ export class OverlayController {
     this.bind(this.muteBtn, actions.onToggleMute);
     this.bind(this.pauseBtn, actions.onPauseToggle);
     this.bind(this.recallBtn, actions.onRecall);
+    this.bind(this.pulseBtn, actions.onPulse);
 
     this.relicButtons.forEach((btn, idx) => {
       this.bind(btn, () => {
@@ -129,10 +175,18 @@ export class OverlayController {
     bestWave: number,
     muted: boolean,
     isNewRecord: boolean,
+    guideOpen: boolean,
   ): void {
     if (this.lastWave !== sim.wave) {
       this.lastWave = sim.wave;
       this.hudWave.textContent = sim.wave % 5 === 0 ? `${sim.wave} BOSS` : `${sim.wave}`;
+    }
+
+    const ammoLeft = sim.getAmmoRemaining();
+    const ammoSig = `${ammoLeft}/${sim.player.baseOrbCount}`;
+    if (this.lastAmmoSig !== ammoSig) {
+      this.lastAmmoSig = ammoSig;
+      this.hudAmmo.textContent = ammoSig;
     }
 
     if (this.lastScore !== sim.score) {
@@ -170,13 +224,31 @@ export class OverlayController {
     if (this.lastMuted !== muted) {
       this.lastMuted = muted;
       this.muteBtn.setAttribute('aria-pressed', muted ? 'true' : 'false');
-      this.muteBtn.textContent = muted ? 'Muted [M]' : 'SFX On [M]';
+      this.muteBtn.textContent = muted ? 'Muted [M]' : 'SFX [M]';
     }
 
-    const phaseKey = `${sim.mode}:${sim.phase}`;
-    if (this.lastPhase !== phaseKey) {
-      this.lastPhase = phaseKey;
-      this.recallBtn.hidden = !(sim.mode === 'playing' && sim.phase === 'flight');
+    const orbsFlying = sim.mode === 'playing' && sim.orbs.length > 0;
+    const canEndTurn =
+      sim.mode === 'playing' &&
+      sim.phase !== 'enemy_turn' &&
+      (sim.orbs.length > 0 || sim.getShotsFiredThisTurn() > 0);
+    const pulseReady = sim.player.pulseCooldown <= 0;
+    const pulseLabel = pulseReady ? 'Pulse [E]' : `${sim.player.pulseCooldown.toFixed(1)}s`;
+    const actionSig = `${orbsFlying}:${canEndTurn}:${pulseReady}:${pulseLabel}`;
+    if (this.lastActionSig !== actionSig) {
+      this.lastActionSig = actionSig;
+      this.pulseBtn.hidden = !orbsFlying;
+      this.pulseBtn.disabled = !pulseReady;
+      this.pulseBtn.textContent = pulseLabel;
+      this.recallBtn.hidden = !canEndTurn;
+    }
+
+    const tip = guideOpen ? null : getTacticalTip(sim);
+    const tipText = tip ?? '';
+    if (this.lastTip !== tipText) {
+      this.lastTip = tipText;
+      this.tacticalTip.textContent = tipText;
+      this.tacticalTip.hidden = tipText.length === 0;
     }
 
     const relicEntries = Object.entries(sim.relics).filter(([, v]) => (v ?? 0) > 0) as [RelicId, number][];
@@ -195,22 +267,37 @@ export class OverlayController {
       }
     }
 
-    if (this.lastMode !== sim.mode) {
+    if (this.lastMode !== sim.mode || this.lastGuideOpen !== guideOpen) {
       this.lastMode = sim.mode;
-      this.applyMode(sim, highScore, isNewRecord);
+      this.lastGuideOpen = guideOpen;
+      this.applyMode(sim, highScore, isNewRecord, guideOpen);
     }
   }
 
-  private applyMode(sim: GameSimulation, highScore: number, isNewRecord: boolean): void {
+  private applyMode(
+    sim: GameSimulation,
+    highScore: number,
+    isNewRecord: boolean,
+    guideOpen: boolean,
+  ): void {
     const mode = sim.mode;
-    const isModal = mode !== 'playing';
+    const isModal = mode !== 'playing' || guideOpen;
 
     this.stageShell.inert = isModal;
-    this.titleOverlay.hidden = mode !== 'title';
-    this.pauseOverlay.hidden = mode !== 'paused';
-    this.upgradeOverlay.hidden = mode !== 'upgrade';
-    this.gameoverOverlay.hidden = mode !== 'gameover';
-    this.victoryOverlay.hidden = mode !== 'victory';
+    this.guideOverlay.hidden = !guideOpen;
+    this.guideStartBtn.hidden = mode !== 'title';
+
+    this.titleOverlay.hidden = guideOpen || mode !== 'title';
+    this.pauseOverlay.hidden = guideOpen || mode !== 'paused';
+    this.upgradeOverlay.hidden = guideOpen || mode !== 'upgrade';
+    this.gameoverOverlay.hidden = guideOpen || mode !== 'gameover';
+    this.victoryOverlay.hidden = guideOpen || mode !== 'victory';
+
+    if (guideOpen) {
+      this.modalLockUntil = 0;
+      this.closeGuideBtn.focus();
+      return;
+    }
 
     if (mode === 'title') {
       this.modalLockUntil = 0;

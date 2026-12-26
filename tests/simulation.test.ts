@@ -197,6 +197,92 @@ describe('Orb physics, bounces & deflector carriage', () => {
     stepFrames(sim, 300, { ...IDLE_INPUT, moveAxis: 1 });
     expect(sim.player.x).toBeLessThanOrEqual(WALL_RIGHT - sim.player.carriageWidth * 0.5);
   });
+
+  it('fires strictly 1 orb per press without auto-bursting remaining clip ammo', () => {
+    const sim = new GameSimulation(15);
+    sim.startGame(15);
+    sim.enemies = [createEnemyEntity(900, 'prism', 7, 0, 1)];
+    sim.wells = [];
+    sim.player.aimAngle = -0.5;
+
+    expect(sim.getAmmoRemaining()).toBe(BASE_ORB_COUNT);
+    const ev1 = sim.step(1 / 60, { ...IDLE_INPUT, firePressed: true });
+    expect(ev1.filter((e) => e.type === 'orb_launch')).toHaveLength(1);
+    expect(sim.orbs).toHaveLength(1);
+    expect(sim.getAmmoRemaining()).toBe(BASE_ORB_COUNT - 1);
+
+    // Waiting 40 idle frames must NOT auto-fire a 2nd orb.
+    const idleEv = stepFrames(sim, 40, IDLE_INPUT);
+    expect(idleEv.filter((e) => e.type === 'orb_launch')).toHaveLength(0);
+    expect(sim.getAmmoRemaining()).toBe(BASE_ORB_COUNT - 1);
+  });
+
+  it('allows aiming and firing a 2nd orb mid-flight while the 1st orb is still bouncing', () => {
+    const sim = new GameSimulation(16);
+    sim.startGame(16);
+    sim.enemies = [createEnemyEntity(901, 'prism', 8, 0, 1)];
+    sim.wells = [];
+    sim.player.x = 480;
+    sim.player.aimAngle = -0.6;
+
+    sim.step(1 / 60, { ...IDLE_INPUT, firePressed: true });
+    expect(sim.orbs).toHaveLength(1);
+    const firstOrbVx = sim.orbs[0].vx;
+
+    // Re-aim to the right while the 1st orb is in flight, then fire orb #2.
+    sim.step(1 / 60, { ...IDLE_INPUT, pointerAim: { x: 760, y: 260 }, firePressed: true });
+    expect(sim.orbs).toHaveLength(2);
+    expect(sim.getAmmoRemaining()).toBe(BASE_ORB_COUNT - 2);
+    expect(firstOrbVx).toBeLessThan(0);
+    expect(sim.orbs[1].vx).toBeGreaterThan(0);
+  });
+
+  it('returns to aiming without advancing enemies if ammo remains, and advances + refills after the final orb exits', () => {
+    const sim = new GameSimulation(17);
+    sim.startGame(17);
+    const enemy = createEnemyEntity(902, 'prism', 4, 1, 1);
+    sim.enemies = [enemy];
+    sim.wells = [];
+    sim.player.baseOrbCount = 3;
+
+    // Fire orb #1 and force it past the bottom rail.
+    sim.step(1 / 60, { ...IDLE_INPUT, firePressed: true });
+    sim.orbs[0].y = RAIL_Y + 24;
+    sim.orbs[0].vy = 600;
+    sim.orbs[0].deflections = MAX_DEFLECTIONS;
+    stepFrames(sim, 4);
+
+    expect(sim.orbs).toHaveLength(0);
+    expect(sim.phase).toBe('aiming');
+    expect(sim.waveTurn).toBe(1);
+    expect(enemy.row).toBe(1);
+    expect(sim.getAmmoRemaining()).toBe(2);
+
+    // Fire orb #2 and let it exit -> still turn 1.
+    sim.step(1 / 60, { ...IDLE_INPUT, firePressed: true });
+    sim.orbs[0].y = RAIL_Y + 24;
+    sim.orbs[0].vy = 600;
+    sim.orbs[0].deflections = MAX_DEFLECTIONS;
+    stepFrames(sim, 4);
+    expect(sim.phase).toBe('aiming');
+    expect(sim.waveTurn).toBe(1);
+    expect(sim.getAmmoRemaining()).toBe(1);
+
+    // Fire final orb #3 and let it exit -> triggers enemy turn, row advances, ammo refills.
+    sim.step(1 / 60, { ...IDLE_INPUT, firePressed: true });
+    sim.orbs[0].y = RAIL_Y + 24;
+    sim.orbs[0].vy = 600;
+    sim.orbs[0].deflections = MAX_DEFLECTIONS;
+    stepFrames(sim, 4);
+    expect(sim.phase).toBe('enemy_turn');
+    expect(sim.waveTurn).toBe(2);
+    expect(enemy.row).toBe(2);
+
+    // Finish enemy turn animation -> back to aiming with full 3-orb clip.
+    stepFrames(sim, 30);
+    expect(sim.phase).toBe('aiming');
+    expect(sim.getAmmoRemaining()).toBe(3);
+  });
 });
 
 describe('Enemy mechanics', () => {

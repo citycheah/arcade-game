@@ -18,13 +18,13 @@ import {
   BASE_ORB_RADIUS,
   BASE_ORB_SPEED,
   BREACH_ROW,
+  DEFENSE_LINE_Y,
   type Enemy,
   type EnemyKind,
   type GameEvent,
   type GameMode,
   GRID_COLS,
   type GravityWell,
-  LAUNCH_INTERVAL,
   MAX_ACTIVE_ORBS,
   MAX_AIM_ANGLE,
   MAX_DEFLECTIONS,
@@ -74,9 +74,7 @@ export class GameSimulation {
 
   private rng: Rng;
   private entitySeq = 1;
-  private queuedOrbs = 0;
-  private launchTimer = 0;
-  private launchAngle = 0;
+  private shotsFiredThisTurn = 0;
   private enemyTurnTimer = 0;
   private events: GameEvent[] = [];
   private bossTurnCounter = 0;
@@ -116,6 +114,7 @@ export class GameSimulation {
     this.wells = blueprint.wells;
     this.orbs = [];
     this.pickups = [];
+    this.shotsFiredThisTurn = 0;
     this.previewWaveDone = true;
   }
 
@@ -132,8 +131,7 @@ export class GameSimulation {
     this.totalDefeated = 0;
     this.elapsedTime = 0;
     this.bossTurnCounter = 0;
-    this.queuedOrbs = 0;
-    this.launchTimer = 0;
+    this.shotsFiredThisTurn = 0;
     this.enemyTurnTimer = 0;
     this.events = [];
     this.orbs = [];
@@ -156,8 +154,7 @@ export class GameSimulation {
   returnToTitle(): void {
     this.mode = 'title';
     this.phase = 'aiming';
-    this.queuedOrbs = 0;
-    this.launchTimer = 0;
+    this.shotsFiredThisTurn = 0;
     this.orbs = [];
     this.pickups = [];
     this.relicChoices = [];
@@ -200,8 +197,16 @@ export class GameSimulation {
     return this.relics[id] ?? 0;
   }
 
+  getAmmoRemaining(): number {
+    return Math.max(0, this.player.baseOrbCount - this.shotsFiredThisTurn);
+  }
+
+  getShotsFiredThisTurn(): number {
+    return this.shotsFiredThisTurn;
+  }
+
   getRemainingQueuedOrbs(): number {
-    return this.queuedOrbs;
+    return this.getAmmoRemaining();
   }
 
   flushEvents(): GameEvent[] {
@@ -247,8 +252,7 @@ export class GameSimulation {
     this.wells = bp.wells;
     this.orbs = [];
     this.pickups = [];
-    this.queuedOrbs = 0;
-    this.launchTimer = 0;
+    this.shotsFiredThisTurn = 0;
     this.waveTurn = 1;
     this.bossTurnCounter = 0;
     this.player.pulseCooldown = 0;
@@ -291,8 +295,9 @@ export class GameSimulation {
   }
 
   private updateAiming(dt: number, input: SimInput): void {
-    const minX = WALL_LEFT + 70;
-    const maxX = WALL_RIGHT - 70;
+    const halfW = this.player.carriageWidth * 0.5;
+    const minX = WALL_LEFT + halfW + 4;
+    const maxX = WALL_RIGHT - halfW - 4;
 
     if (input.moveAxis !== 0) {
       this.player.x = clamp(this.player.x + input.moveAxis * CARRIAGE_SPEED_AIM * dt, minX, maxX);
@@ -313,31 +318,33 @@ export class GameSimulation {
       );
     }
 
+    if (input.recallPressed && this.shotsFiredThisTurn > 0) {
+      this.shotsFiredThisTurn = this.player.baseOrbCount;
+      this.onVolleyFinished();
+      return;
+    }
+
     if (input.firePressed) {
-      this.launchVolley();
+      this.fireSingleOrb();
     }
   }
 
-  private launchVolley(): void {
+  private fireSingleOrb(): void {
+    if (this.getAmmoRemaining() <= 0) return;
+
+    if (this.shotsFiredThisTurn === 0 && this.orbs.length === 0) {
+      this.combo = 0;
+    }
+
+    this.shotsFiredThisTurn += 1;
     this.phase = 'flight';
-    this.combo = 0;
-    this.launchAngle = this.player.aimAngle;
-    this.queuedOrbs = this.player.baseOrbCount;
-    this.launchTimer = 0;
-    // Immediately release first orb for crisp input response.
-    this.spawnLauncherOrb();
-  }
 
-  private spawnLauncherOrb(): void {
-    if (this.queuedOrbs <= 0) return;
-    this.queuedOrbs -= 1;
-    this.launchTimer = LAUNCH_INTERVAL;
-
-    const originX = this.player.x + Math.sin(this.launchAngle) * 18;
-    const originY = RAIL_Y - 16 - Math.cos(this.launchAngle) * 10;
+    const angle = this.player.aimAngle;
+    const originX = this.player.x + Math.sin(angle) * 18;
+    const originY = RAIL_Y - 16 - Math.cos(angle) * 10;
     const speed = this.player.baseOrbSpeed;
-    const vx = Math.sin(this.launchAngle) * speed;
-    const vy = -Math.cos(this.launchAngle) * speed;
+    const vx = Math.sin(angle) * speed;
+    const vy = -Math.cos(angle) * speed;
 
     this.orbs.push({
       id: this.nextId(),
@@ -361,23 +368,44 @@ export class GameSimulation {
       trail: [{ x: originX, y: originY }],
     });
 
-    this.emit({ type: 'orb_launch', x: originX, y: originY, angle: this.launchAngle, isSpark: false });
+    this.emit({ type: 'orb_launch', x: originX, y: originY, angle, isSpark: false });
   }
 
   private updateFlight(dt: number, input: SimInput): void {
     const halfW = this.player.carriageWidth * 0.5;
     const minX = WALL_LEFT + halfW + 4;
     const maxX = WALL_RIGHT - halfW - 4;
+    const ammoLeft = this.getAmmoRemaining();
 
     if (input.moveAxis !== 0) {
       this.player.x = clamp(this.player.x + input.moveAxis * CARRIAGE_SPEED_FLIGHT * dt, minX, maxX);
-    } else if (input.pointerAim) {
+    } else if (
+      input.pointerAim &&
+      (ammoLeft === 0 || input.pointerAim.y >= DEFENSE_LINE_Y - 24)
+    ) {
       const targetX = clamp(input.pointerAim.x, minX, maxX);
       this.player.x = lerp(this.player.x, targetX, Math.min(1, dt * 11));
     }
 
+    if (ammoLeft > 0) {
+      if (input.pointerAim && input.pointerAim.y < RAIL_Y - 24) {
+        const originX = this.player.x;
+        const originY = RAIL_Y - 14;
+        const dx = input.pointerAim.x - originX;
+        const dy = Math.min(-24, input.pointerAim.y - originY);
+        const angle = Math.atan2(dx, -dy);
+        this.player.aimAngle = clamp(angle, MIN_AIM_ANGLE, MAX_AIM_ANGLE);
+      } else if (input.aimAxis !== 0) {
+        this.player.aimAngle = clamp(
+          this.player.aimAngle + input.aimAxis * AIM_SWEEP_SPEED * dt,
+          MIN_AIM_ANGLE,
+          MAX_AIM_ANGLE,
+        );
+      }
+    }
+
     if (input.recallPressed) {
-      this.queuedOrbs = 0;
+      this.shotsFiredThisTurn = this.player.baseOrbCount;
       for (const orb of this.orbs) {
         orb.alive = false;
       }
@@ -385,15 +413,12 @@ export class GameSimulation {
       return;
     }
 
-    if (input.pulsePressed && this.player.pulseCooldown <= 0) {
-      this.triggerGravityPulse();
+    if (input.firePressed && ammoLeft > 0) {
+      this.fireSingleOrb();
     }
 
-    if (this.queuedOrbs > 0) {
-      this.launchTimer -= dt;
-      if (this.launchTimer <= 0) {
-        this.spawnLauncherOrb();
-      }
+    if (input.pulsePressed && this.orbs.length > 0 && this.player.pulseCooldown <= 0) {
+      this.triggerGravityPulse();
     }
 
     const steps = Math.max(1, Math.ceil(dt / MAX_SUBSTEP));
@@ -421,8 +446,12 @@ export class GameSimulation {
       return;
     }
 
-    if (this.queuedOrbs <= 0 && this.orbs.length === 0) {
-      this.onVolleyFinished();
+    if (this.orbs.length === 0) {
+      if (this.getAmmoRemaining() > 0) {
+        this.phase = 'aiming';
+      } else {
+        this.onVolleyFinished();
+      }
     }
   }
 
@@ -1004,6 +1033,7 @@ export class GameSimulation {
       if (this.enemies.length === 0) {
         this.handleWaveCleared();
       } else {
+        this.shotsFiredThisTurn = 0;
         this.phase = 'aiming';
       }
     }
@@ -1012,7 +1042,7 @@ export class GameSimulation {
   private handleWaveCleared(): void {
     this.orbs = [];
     this.pickups = [];
-    this.queuedOrbs = 0;
+    this.shotsFiredThisTurn = 0;
     const bonus = 250 * this.wave;
     this.score += bonus;
     this.emit({ type: 'wave_clear', wave: this.wave, bonus });
