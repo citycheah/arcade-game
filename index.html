@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Orbital Ricochet — Gravity Slingshot Arcade</title>
+    <meta
+      name="description"
+      content="Aim glowing energy orbs around gravity wells, shatter geometric shields, chain Nova explosions, collect relic upgrades, and defeat the Singularity Sovereign."
+    />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23060a13'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%2322d3ee' stroke-width='2.5'/%3E%3Ccircle cx='16' cy='16' r='3.5' fill='%23f59e0b'/%3E%3Ccircle cx='24' cy='9' r='2.5' fill='%23f8fafc'/%3E%3C/svg%3E"
+    />
+  </head>
+  <body>
+    <main id="app-root">
+      <div id="stage-shell">
+        <header id="hud-bar" aria-label="Game status">
+          <div class="hud-group">
+            <div class="hud-stat">
+              <span class="hud-label">Wave</span>
+              <span class="hud-value" id="hud-wave">1</span>
+            </div>
+            <div class="hud-stat">
+              <span class="hud-label">Score</span>
+              <span class="hud-value" id="hud-score">0</span>
+            </div>
+            <div class="hud-stat">
+              <span class="hud-label">Best</span>
+              <span class="hud-value hud-accent" id="hud-best">0</span>
+            </div>
+            <div class="hud-stat hud-combo-wrap" id="hud-combo-wrap">
+              <span class="hud-label">Combo</span>
+              <span class="hud-value hud-amber" id="hud-combo">×1</span>
+            </div>
+          </div>
+
+          <div class="hud-hp-group">
+            <span class="hud-label" id="hud-hp-label">Core HP</span>
+            <div
+              class="hp-track"
+              role="progressbar"
+              aria-labelledby="hud-hp-label"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              aria-valuenow="100"
+              id="hud-hp-meter"
+            >
+              <div class="hp-fill" id="hud-hp-fill"></div>
+            </div>
+            <span class="hud-value hud-hp-text" id="hud-hp-text">100/100</span>
+          </div>
+
+          <div class="hud-controls">
+            <div class="hud-relics" id="hud-relics" aria-label="Active relics"></div>
+            <button
+              type="button"
+              id="recall-btn"
+              class="hud-btn"
+              aria-label="Recall orbs (Q)"
+              hidden
+            >
+              Recall [Q]
+            </button>
+            <button
+              type="button"
+              id="mute-btn"
+              class="hud-btn"
+              aria-pressed="false"
+              aria-label="Toggle sound mute (M)"
+            >
+              SFX On [M]
+            </button>
+            <button
+              type="button"
+              id="pause-btn"
+              class="hud-btn"
+              aria-label="Pause game (P)"
+            >
+              Pause [P]
+            </button>
+          </div>
+        </header>
+
+        <div id="canvas-wrap">
+          <canvas
+            id="game-canvas"
+            aria-label="Orbital Ricochet physics arena"
+          ></canvas>
+        </div>
+      </div>
+
+      <div id="overlay-root">
+        <section
+          id="title-overlay"
+          class="overlay-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="title-heading"
+        >
+          <div class="overlay-card title-card">
+            <h1 id="title-heading" class="game-title">Orbital Ricochet</h1>
+            <p class="subtitle">
+              Bend energy orbs around gravity wells, crack shielded bastions, and
+              detonate chain-reacting Nova cores before the fleet breaches the line.
+            </p>
+
+            <div class="legend-row" aria-label="Tactical overview">
+              <div class="legend-item">
+                <span class="legend-dot dot-amber" aria-hidden="true"></span>
+                <span><strong>Gravity Slingshot</strong> — curve through wells for bonus damage</span>
+              </div>
+              <div class="legend-item">
+                <span class="legend-dot dot-coral" aria-hidden="true"></span>
+                <span><strong>Nova Chains</strong> — trigger cascading blasts across clusters</span>
+              </div>
+              <div class="legend-item">
+                <span class="legend-dot dot-cyan" aria-hidden="true"></span>
+                <span><strong>Aegis Deflector</strong> — catch returning orbs up to 3× per volley</span>
+              </div>
+            </div>
+
+            <div class="controls-grid" aria-label="Controls">
+              <div><kbd>A</kbd> <kbd>D</kbd> / <kbd>Mouse</kbd> Aim &amp; Deflect</div>
+              <div><kbd>Space</kbd> / <kbd>Click</kbd> Launch &amp; Gravity Pulse</div>
+              <div><kbd>Q</kbd> Recall Volley</div>
+              <div><kbd>P</kbd> / <kbd>Esc</kbd> Pause</div>
+              <div><kbd>M</kbd> Mute Audio</div>
+              <div><kbd>R</kbd> Quick Restart</div>
+            </div>
+
+            <div class="title-footer">
+              <div class="record-box">
+                <span class="record-label">High Score</span>
+                <span class="record-value" id="title-high-score">0</span>
+                <span class="record-sub" id="title-best-wave">Best Wave 0</span>
+              </div>
+              <button type="button" id="start-game-btn" class="primary-btn">
+                Start Run
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <section
+          id="pause-overlay"
+          class="overlay-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="pause-heading"
+          hidden
+        >
+          <div class="overlay-card compact-card">
+            <h1 id="pause-heading" class="overlay-heading">Paused</h1>
+            <p class="subtitle">Orbital simulation suspended. Core systems holding steady.</p>
+            <div class="action-stack">
+              <button type="button" id="resume-btn" class="primary-btn">
+                Resume [P]
+              </button>
+              <button type="button" id="pause-restart-btn" class="secondary-btn">
+                Restart Run [R]
+              </button>
+              <button type="button" id="pause-quit-btn" class="ghost-btn">
+                Main Menu
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <section
+          id="upgrade-overlay"
+          class="overlay-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="upgrade-heading"
+          hidden
+        >
+          <div class="overlay-card upgrade-card">
+            <h1 id="upgrade-heading" class="overlay-heading">Wave Cleared</h1>
+            <p class="subtitle" id="upgrade-subtitle">
+              Choose one Relic module to install before the next wave arrives.
+            </p>
+            <div class="relic-grid">
+              <button type="button" class="relic-card" id="relic-choice-0">
+                <span class="relic-key">[1]</span>
+                <span class="relic-name"></span>
+                <span class="relic-tagline"></span>
+                <span class="relic-desc"></span>
+                <span class="relic-stack"></span>
+              </button>
+              <button type="button" class="relic-card" id="relic-choice-1">
+                <span class="relic-key">[2]</span>
+                <span class="relic-name"></span>
+                <span class="relic-tagline"></span>
+                <span class="relic-desc"></span>
+                <span class="relic-stack"></span>
+              </button>
+              <button type="button" class="relic-card" id="relic-choice-2">
+                <span class="relic-key">[3]</span>
+                <span class="relic-name"></span>
+                <span class="relic-tagline"></span>
+                <span class="relic-desc"></span>
+                <span class="relic-stack"></span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <section
+          id="gameover-overlay"
+          class="overlay-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="gameover-heading"
+          hidden
+        >
+          <div class="overlay-card compact-card">
+            <h1 id="gameover-heading" class="overlay-heading heading-danger">
+              Core Breached
+            </h1>
+            <p class="new-record-line" id="gameover-record-flag" hidden>
+              New High Score Achieved
+            </p>
+            <div class="stats-grid">
+              <div class="stat-box">
+                <span class="hud-label">Final Score</span>
+                <span class="stat-big" id="gameover-score">0</span>
+              </div>
+              <div class="stat-box">
+                <span class="hud-label">High Score</span>
+                <span class="stat-big hud-amber" id="gameover-best">0</span>
+              </div>
+              <div class="stat-box">
+                <span class="hud-label">Wave Reached</span>
+                <span class="stat-big" id="gameover-wave">1</span>
+              </div>
+              <div class="stat-box">
+                <span class="hud-label">Max Combo</span>
+                <span class="stat-big hud-accent" id="gameover-combo">×1</span>
+              </div>
+            </div>
+            <div class="action-row">
+              <button type="button" id="restart-btn" class="primary-btn">
+                Play Again [R]
+              </button>
+              <button type="button" id="gameover-title-btn" class="secondary-btn">
+                Main Menu
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <section
+          id="victory-overlay"
+          class="overlay-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="victory-heading"
+          hidden
+        >
+          <div class="overlay-card compact-card">
+            <h1 id="victory-heading" class="overlay-heading heading-amber">
+              Sovereign Shattered
+            </h1>
+            <p class="subtitle">
+              Sector cleared! Press on into Endless Overdrive or begin a fresh run.
+            </p>
+            <div class="stats-grid">
+              <div class="stat-box">
+                <span class="hud-label">Score</span>
+                <span class="stat-big" id="victory-score">0</span>
+              </div>
+              <div class="stat-box">
+                <span class="hud-label">Max Combo</span>
+                <span class="stat-big hud-accent" id="victory-combo">×1</span>
+              </div>
+            </div>
+            <div class="action-stack">
+              <button type="button" id="endless-btn" class="primary-btn">
+                Continue Endless Overdrive
+              </button>
+              <button type="button" id="victory-restart-btn" class="secondary-btn">
+                New Run [R]
+              </button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
