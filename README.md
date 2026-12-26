@@ -18,7 +18,8 @@ npm run preview   # Preview production build locally
 
 | Action | Keyboard | Mouse / UI |
 | --- | --- | --- |
-| Aim Next Orb / Slide Deflector | `A` / `D` or `←` / `→` | Move pointer over arena (low zone slides paddle mid-flight) |
+| Move Board (Deflector Carriage) | `A` / `D` or `←` / `→` | Keyboard only |
+| Aim Next Orb | `[` / `]` (optional) | Move pointer over arena |
 | Fire 1 Orb (from clip) | `Space` / `Enter` | Left-Click arena |
 | Trigger Gravity Pulse (orbs flying) | `E` / `Shift` (or `Space` when clip is `0`) | Right-Click arena (or `Pulse [E]` button) |
 | End Turn Early | `Q` | Click `End Turn [Q]` button |

@@ -6,6 +6,7 @@ import {
   BASE_CORE_HP,
   BASE_ORB_COUNT,
   BREACH_ROW,
+  CARRIAGE_SPEED,
   GameSimulation,
   MAX_AIM_ANGLE,
   MAX_DEFLECTIONS,
@@ -282,6 +283,45 @@ describe('Orb physics, bounces & deflector carriage', () => {
     stepFrames(sim, 30);
     expect(sim.phase).toBe('aiming');
     expect(sim.getAmmoRemaining()).toBe(3);
+  });
+
+  it('moves the board strictly via keyboard moveAxis at CARRIAGE_SPEED (820 px/s) and never via mouse pointerAim', () => {
+    const sim = new GameSimulation(18);
+    sim.startGame(18);
+    sim.enemies = [createEnemyEntity(903, 'prism', 7, 0, 1)];
+    sim.wells = [];
+    const startX = sim.player.x;
+
+    // 1. Aiming phase: moving mouse anywhere must NOT move player.x.
+    stepFrames(sim, 20, { ...IDLE_INPUT, pointerAim: { x: 140, y: 200 } });
+    expect(sim.player.x).toBe(startX);
+    stepFrames(sim, 20, { ...IDLE_INPUT, pointerAim: { x: 860, y: 630 } });
+    expect(sim.player.x).toBe(startX);
+
+    // 2. Aiming phase: keyboard moveAxis moves board at full CARRIAGE_SPEED (820 px/s).
+    sim.step(0.05, { ...IDLE_INPUT, moveAxis: 1 });
+    expect(sim.player.x).toBeCloseTo(startX + CARRIAGE_SPEED * 0.05, 3);
+
+    // 3. Mid-clip flight: mouse (even low Y near paddle rail) must NOT move player.x.
+    const beforeFlightX = sim.player.x;
+    sim.step(1 / 60, { ...IDLE_INPUT, firePressed: true });
+    expect(sim.orbs).toHaveLength(1);
+    expect(sim.getAmmoRemaining()).toBeGreaterThan(0);
+    stepFrames(sim, 20, { ...IDLE_INPUT, pointerAim: { x: 140, y: 620 } });
+    expect(sim.player.x).toBe(beforeFlightX);
+
+    // 4. Zero-ammo flight: mouse (even low Y) must NOT move player.x.
+    while (sim.getAmmoRemaining() > 0) {
+      sim.step(1 / 60, { ...IDLE_INPUT, firePressed: true });
+    }
+    expect(sim.getAmmoRemaining()).toBe(0);
+    stepFrames(sim, 20, { ...IDLE_INPUT, pointerAim: { x: 850, y: 640 } });
+    expect(sim.player.x).toBe(beforeFlightX);
+
+    // 5. Flight phase: keyboard moveAxis moves board at CARRIAGE_SPEED (820 px/s).
+    sim.step(0.05, { ...IDLE_INPUT, moveAxis: -1 });
+    expect(sim.player.x).toBeCloseTo(beforeFlightX - CARRIAGE_SPEED * 0.05, 3);
+    expect(CARRIAGE_SPEED).toBe(820);
   });
 });
 

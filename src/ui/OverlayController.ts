@@ -33,12 +33,12 @@ function getTacticalTip(sim: GameSimulation): string | null {
 
   if (sim.wave === 1) {
     if (sim.getShotsFiredThisTurn() === 0 && sim.orbs.length === 0) {
-      return 'Wave 1: Aim past the gold ring (+25% dmg), Click/Space to fire 1 orb. Crimson Novas explode!';
+      return 'Wave 1: A/D moves board · Mouse aims · Click/Space fires 1 orb (gold ring = +25% dmg)';
     }
     if (sim.getAmmoRemaining() > 0) {
-      return 'Click/Space fires next orb · A/D slides paddle · E / Right-Click triggers Gravity Pulse';
+      return 'Click/Space fires next orb · A/D moves board · E / Right-Click triggers Gravity Pulse';
     }
-    return 'Clip empty — steer Aegis paddle (A/D) to deflect orbs. Enemies drop once all orbs clear.';
+    return 'Clip empty — move board (A/D or ←/→) to deflect orbs. Enemies drop once orbs clear.';
   }
   if (sim.wave === 2) {
     return 'Bastions block front hits (flank sides/top) · Snipe red-laser Turrets early (+150 Counter)';

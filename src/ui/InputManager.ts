@@ -119,15 +119,10 @@ export class InputManager {
     if (mode !== 'playing') return;
 
     if (
-      code === 'ArrowLeft' ||
-      code === 'ArrowRight' ||
-      code === 'KeyA' ||
-      code === 'KeyD'
+      code === 'BracketLeft' ||
+      code === 'BracketRight'
     ) {
-      // Only clear pointer aiming when no orbs are flying, so A/D paddle steering preserves mouse aim for the next orb.
-      if (this.cb.getActiveOrbCount() === 0) {
-        this.usingPointer = false;
-      }
+      this.usingPointer = false;
     }
 
     this.held.add(code);
@@ -194,12 +189,17 @@ export class InputManager {
   sample(phase: TurnPhase, orbsInFlight: boolean): SimInput {
     const left = this.held.has('ArrowLeft') || this.held.has('KeyA') ? 1 : 0;
     const right = this.held.has('ArrowRight') || this.held.has('KeyD') ? 1 : 0;
-    const axis = right - left;
+    const moveAxis = right - left;
+
+    const aimLeft = this.held.has('BracketLeft') ? 1 : 0;
+    const aimRight = this.held.has('BracketRight') ? 1 : 0;
+    const aimAxis = aimRight - aimLeft;
+
     const canFire = phase === 'aiming' || phase === 'flight';
 
     const input: SimInput = {
-      moveAxis: orbsInFlight ? axis : 0,
-      aimAxis: !orbsInFlight ? axis : 0,
+      moveAxis: canFire ? moveAxis : 0,
+      aimAxis: canFire ? aimAxis : 0,
       pointerAim: this.usingPointer ? this.pointerAim : null,
       firePressed: canFire ? this.fireQueued : false,
       pulsePressed: orbsInFlight ? this.pulseQueued : false,

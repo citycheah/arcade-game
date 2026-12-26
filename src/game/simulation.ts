@@ -18,7 +18,6 @@ import {
   BASE_ORB_RADIUS,
   BASE_ORB_SPEED,
   BREACH_ROW,
-  DEFENSE_LINE_Y,
   type Enemy,
   type EnemyKind,
   type GameEvent,
@@ -48,8 +47,7 @@ import {
 import { buildWave, colToX, createEnemyEntity, rowToY } from './waves';
 
 const AIM_SWEEP_SPEED = 1.85;
-const CARRIAGE_SPEED_FLIGHT = 540;
-const CARRIAGE_SPEED_AIM = 175;
+export const CARRIAGE_SPEED = 820;
 const ENEMY_TURN_DURATION = 0.36;
 const BOSS_TURN_LIMIT = 12;
 
@@ -300,7 +298,7 @@ export class GameSimulation {
     const maxX = WALL_RIGHT - halfW - 4;
 
     if (input.moveAxis !== 0) {
-      this.player.x = clamp(this.player.x + input.moveAxis * CARRIAGE_SPEED_AIM * dt, minX, maxX);
+      this.player.x = clamp(this.player.x + input.moveAxis * CARRIAGE_SPEED * dt, minX, maxX);
     }
 
     if (input.pointerAim) {
@@ -378,13 +376,7 @@ export class GameSimulation {
     const ammoLeft = this.getAmmoRemaining();
 
     if (input.moveAxis !== 0) {
-      this.player.x = clamp(this.player.x + input.moveAxis * CARRIAGE_SPEED_FLIGHT * dt, minX, maxX);
-    } else if (
-      input.pointerAim &&
-      (ammoLeft === 0 || input.pointerAim.y >= DEFENSE_LINE_Y - 24)
-    ) {
-      const targetX = clamp(input.pointerAim.x, minX, maxX);
-      this.player.x = lerp(this.player.x, targetX, Math.min(1, dt * 11));
+      this.player.x = clamp(this.player.x + input.moveAxis * CARRIAGE_SPEED * dt, minX, maxX);
     }
 
     if (ammoLeft > 0) {

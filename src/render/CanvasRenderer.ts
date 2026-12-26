@@ -686,7 +686,7 @@ export class CanvasRenderer {
       if (sim.orbs.length === 0 && ammoLeft > 0) {
         ctx.fillStyle = 'rgba(103, 232, 249, 0.9)';
         ctx.fillText(
-          `CLIP ${ammoLeft}/${totalAmmo} · CLICK / SPACE: FIRE 1 ORB`,
+          `CLIP ${ammoLeft}/${totalAmmo} · A/D: MOVE BOARD · MOUSE: AIM · CLICK/SPACE: FIRE 1 ORB`,
           cueX,
           RAIL_Y + 38,
         );
