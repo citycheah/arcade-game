@@ -118,6 +118,7 @@ export class GameApp {
   }
 
   private handlePickRelic(index: number): void {
+    if (this.overlays.isModalLocked()) return;
     this.sound.unlock();
     if (this.sim.chooseRelic(index)) {
       const events = this.sim.flushEvents();
@@ -181,6 +182,10 @@ export class GameApp {
           }
           this.accumulator -= FIXED_DT;
           subSteps += 1;
+          if (this.sim.mode !== 'playing') {
+            this.input.clearQueuedActions();
+            break;
+          }
         }
       }
       this.updateRecords();

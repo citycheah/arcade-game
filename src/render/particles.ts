@@ -118,8 +118,8 @@ export class JuiceManager {
         case 'enemy_hit':
           this.spawnBurst(ev.x, ev.y, ev.critical ? '#fbbf24' : '#38bdf8', ev.critical ? 9 : 6, 170);
           this.spawnText(
-            ev.x + this.randRange(-10, 10),
-            ev.y - 14,
+            ev.x + this.randRange(-16, 16),
+            ev.y - 8,
             `${ev.damage}`,
             ev.critical ? '#fbbf24' : '#f1f5f9',
             ev.critical ? 1.05 : 0.85,
@@ -144,7 +144,7 @@ export class JuiceManager {
           this.spawnShards(ev.x, ev.y, color, ev.kind === 'boss' ? 42 : 16, ev.kind === 'boss' ? 380 : 250);
           this.spawnText(
             ev.x,
-            ev.y - 10,
+            ev.y - 28,
             ev.counterSnipe ? `COUNTER! +${ev.scoreGain}` : `+${ev.scoreGain}`,
             ev.counterSnipe ? '#fbbf24' : '#f8fafc',
             ev.kind === 'boss' ? 1.5 : ev.counterSnipe ? 1.2 : 1.0,

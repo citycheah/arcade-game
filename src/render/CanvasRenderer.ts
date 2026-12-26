@@ -648,7 +648,8 @@ export class CanvasRenderer {
 
     ctx.restore();
 
-    // Status cue directly beneath rail.
+    // Status cue directly beneath rail, clamped safely inside arena bounds.
+    const cueX = Math.max(WALL_LEFT + 175, Math.min(WALL_RIGHT - 175, p.x));
     ctx.font = '600 10px ui-monospace, SFMono-Regular, Menlo, monospace';
     ctx.textAlign = 'center';
     if (sim.mode === 'playing') {
@@ -656,7 +657,7 @@ export class CanvasRenderer {
         ctx.fillStyle = 'rgba(103, 232, 249, 0.85)';
         ctx.fillText(
           `READY · ${p.baseOrbCount} ORBS · SPACE / CLICK TO LAUNCH`,
-          p.x,
+          cueX,
           RAIL_Y + 38,
         );
       } else if (sim.phase === 'flight') {
@@ -665,7 +666,7 @@ export class CanvasRenderer {
           pulseReady
             ? 'SPACE / CLICK: GRAVITY PULSE · Q: RECALL'
             : `PULSE CHARGING ${p.pulseCooldown.toFixed(1)}s · Q: RECALL`,
-          p.x,
+          cueX,
           RAIL_Y + 38,
         );
       }

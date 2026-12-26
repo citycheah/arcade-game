@@ -78,6 +78,7 @@ export class OverlayController {
   private lastMuted: boolean | null = null;
   private lastRelicSig = '';
   private lastPhase = '';
+  private modalLockUntil = 0;
   private disposers: (() => void)[] = [];
 
   constructor(actions: OverlayActions) {
@@ -85,16 +86,28 @@ export class OverlayController {
     this.bind(this.resumeBtn, actions.onResume);
     this.bind(this.pauseRestartBtn, actions.onRestart);
     this.bind(this.pauseQuitBtn, actions.onQuitToTitle);
-    this.bind(this.restartBtn, actions.onRestart);
+    this.bind(this.restartBtn, () => {
+      if (performance.now() < this.modalLockUntil) return;
+      actions.onRestart();
+    });
     this.bind(this.gameoverTitleBtn, actions.onQuitToTitle);
-    this.bind(this.endlessBtn, actions.onContinueEndless);
-    this.bind(this.victoryRestartBtn, actions.onRestart);
+    this.bind(this.endlessBtn, () => {
+      if (performance.now() < this.modalLockUntil) return;
+      actions.onContinueEndless();
+    });
+    this.bind(this.victoryRestartBtn, () => {
+      if (performance.now() < this.modalLockUntil) return;
+      actions.onRestart();
+    });
     this.bind(this.muteBtn, actions.onToggleMute);
     this.bind(this.pauseBtn, actions.onPauseToggle);
     this.bind(this.recallBtn, actions.onRecall);
 
     this.relicButtons.forEach((btn, idx) => {
-      this.bind(btn, () => actions.onPickRelic(idx));
+      this.bind(btn, () => {
+        if (performance.now() < this.modalLockUntil) return;
+        actions.onPickRelic(idx);
+      });
     });
   }
 
@@ -200,13 +213,17 @@ export class OverlayController {
     this.victoryOverlay.hidden = mode !== 'victory';
 
     if (mode === 'title') {
+      this.modalLockUntil = 0;
       this.startBtn.focus();
     } else if (mode === 'paused') {
+      this.modalLockUntil = 0;
       this.resumeBtn.focus();
     } else if (mode === 'upgrade') {
+      this.modalLockUntil = performance.now() + 450;
       this.populateRelicCards(sim);
       this.relicButtons[0].focus();
     } else if (mode === 'gameover') {
+      this.modalLockUntil = performance.now() + 450;
       this.gameoverRecordFlag.hidden = !isNewRecord;
       this.gameoverScore.textContent = sim.score.toLocaleString();
       this.gameoverBest.textContent = highScore.toLocaleString();
@@ -214,10 +231,17 @@ export class OverlayController {
       this.gameoverCombo.textContent = `×${(1 + Math.min(3.0, sim.maxCombo * 0.1)).toFixed(1)}`;
       this.restartBtn.focus();
     } else if (mode === 'victory') {
+      this.modalLockUntil = performance.now() + 450;
       this.victoryScore.textContent = sim.score.toLocaleString();
       this.victoryCombo.textContent = `×${(1 + Math.min(3.0, sim.maxCombo * 0.1)).toFixed(1)}`;
       this.endlessBtn.focus();
+    } else {
+      this.modalLockUntil = 0;
     }
+  }
+
+  isModalLocked(): boolean {
+    return performance.now() < this.modalLockUntil;
   }
 
   private populateRelicCards(sim: GameSimulation): void {
